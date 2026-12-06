@@ -15,6 +15,9 @@ import { Logo } from './Logo';
 import { Avatar } from '../Layout/Avatar';
 import { snapshotIndex } from '../../api/snapshot';
 import { useAuth } from './useAuth';
+import { a } from '../../copy/ai';
+import { useAssistant } from '../Assistant/AssistantContext';
+import { SparkMark } from '../Assistant/SparkMark';
 
 export const SERVICE_NAME = t.Header_service;
 
@@ -40,6 +43,7 @@ function useDismiss(open, onClose) {
  *  Esc나 바깥을 누르면 닫히고 초점은 검색 단추로 돌아온다(audit_v3 G-05, G-07). */
 function GlobalSearch() {
   const navigate = useNavigate();
+  const here = useLocation();
   const btn = useRef(null);
   const input = useRef(null);
   const [value, setValue] = useState('');
@@ -76,7 +80,9 @@ function GlobalSearch() {
     return () => { live = false; };
   }, [value]);
   function close() { setOpen(false); requestAnimationFrame(() => btn.current?.focus()); }
-  const go = (to) => { setOpen(false); navigate(to); };
+  // UX/23 2-3: A-01에서 상단 검색으로 G-02에 가면 목록의 분야 조건(field)을 함께 넘긴다(미확정 분야는 G-02가 해제와 안내)
+  const listField = here.pathname === '/' ? new URLSearchParams(here.search).get('field') : null;
+  const go = (to) => { setOpen(false); navigate(listField && to.startsWith('/search?q=') ? `${to}&field=${encodeURIComponent(listField)}` : to); };
   const q = value.trim();
   return (
     <div className="rb-gsearch">
@@ -131,6 +137,16 @@ function GlobalSearch() {
   );
 }
 
+function AssistantOpen() {
+  const ai = useAssistant();
+  if (!ai) return null;
+  return (
+    <button type="button" className="rb-gbar-icon rb-gbar-ai" data-figma="assistant-open" aria-label={a.A_name} title={a.A_name} aria-expanded={ai.open} aria-controls="rb-assistant" onClick={(e) => (ai.open ? ai.closePanel() : ai.openPanel(e.currentTarget))}>
+      <SparkMark />
+    </button>
+  );
+}
+
 export function GlobalBar({ onToggleNav, navOpen, hasNav = true, drawer = false, sideHidden = false, onShowSide, area }) {
   const location = useLocation();
   const { signedIn, user } = useAuth();
@@ -157,6 +173,8 @@ export function GlobalBar({ onToggleNav, navOpen, hasNav = true, drawer = false,
         <GlobalSearch />
         <IconButton to="/search" icon="search" label={t.GlobalBar_searchLabel} size="medium" className="rb-gbar-searchlink" data-figma="global-search" />
         <div className="rb-gbar-right">
+          {/* UX/23 3-0-4: 상단 바 오른쪽 묶음 첫 자리 업무 도우미 반짝임 단추(Show assistant) */}
+          <AssistantOpen />
           {signedIn ? (
             <>
               {/* 공공 깃랩 로그인 상단 바 순서: 만들기, 작업 항목, 머지 리퀘스트, 알림(할 일), 계정 */}
